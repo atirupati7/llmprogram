@@ -177,7 +177,7 @@ class TestRunProgram:
             mock_program.assert_called_once_with(**inputs)
 
     @pytest.mark.asyncio
-    async def test_run_program_batch_mode(self, sample_program_yaml):
+    async def test_run_program_batch_mode(self, sample_program_yaml, capsys):
         """Test running program in batch mode."""
         inputs = [{"text": "input 1"}, {"text": "input 2"}]
 
@@ -193,8 +193,12 @@ class TestRunProgram:
             mock_program_class.assert_called_once_with(str(sample_program_yaml))
             mock_program.batch_process.assert_called_once_with(inputs)
 
+        captured = capsys.readouterr()
+        assert json.loads(captured.out) == [{"result": "1"}, {"result": "2"}]
+        assert captured.err == "Running batch processing with 2 inputs...\n"
+
     @pytest.mark.asyncio
-    async def test_run_program_with_output_file(self, sample_program_yaml, temp_dir):
+    async def test_run_program_with_output_file(self, sample_program_yaml, temp_dir, capsys):
         """Test running program with output to file."""
         inputs = {"text": "test input"}
         output_file = temp_dir / "output.json"
@@ -214,6 +218,10 @@ class TestRunProgram:
                 result = json.load(f)
                 assert result == {"result": "processed"}
 
+        captured = capsys.readouterr()
+        assert captured.out == ""
+        assert captured.err == f"Results saved to {output_file}\n"
+
     @pytest.mark.asyncio
     async def test_run_program_nonexistent_file(self):
         """Test error when program file doesn't exist."""
@@ -223,7 +231,7 @@ class TestRunProgram:
             await run_program("nonexistent.yaml", inputs)
 
     @pytest.mark.asyncio
-    async def test_run_program_streaming_mode(self, sample_program_yaml):
+    async def test_run_program_streaming_mode(self, sample_program_yaml, capsys):
         """Test running program in streaming mode."""
         inputs = {"text": "test input"}
 
@@ -237,6 +245,7 @@ class TestRunProgram:
                 yield {"type": "content", "data": {"chunk": "1"}}
                 yield {"type": "content", "data": {"chunk": "2"}}
                 yield {"type": "tool_result", "tool_name": "test", "result": {"status": "ok"}}
+                yield {"type": "tool_error", "tool_name": "test", "error": "failed"}
 
             mock_program.stream = mock_stream
             mock_program_class.return_value = mock_program
@@ -244,6 +253,17 @@ class TestRunProgram:
             await run_program(str(sample_program_yaml), inputs, stream=True)
 
             mock_program_class.assert_called_once_with(str(sample_program_yaml))
+
+        captured = capsys.readouterr()
+        decoder = json.JSONDecoder()
+        first, offset = decoder.raw_decode(captured.out)
+        second = json.loads(captured.out[offset:])
+        assert [first, second] == [{"chunk": "1"}, {"chunk": "2"}]
+        assert captured.err == (
+            "Streaming response:\n"
+            "Tool 'test' result: {'status': 'ok'}\n"
+            "Tool 'test' error: failed\n"
+        )
 
 
 class TestGenerateYamlProgram:

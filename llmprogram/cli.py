@@ -80,23 +80,29 @@ async def run_program(
 
         # If inputs is a list, run in batch mode
         if isinstance(loaded, list):
-            print(f"Running batch processing with {len(loaded)} inputs...")
+            print(f"Running batch processing with {len(loaded)} inputs...", file=sys.stderr)
             async with LLMProgram(program_path) as program:
                 results: Any = await program.batch_process(loaded)
         else:
             # Run in single mode
             async with LLMProgram(program_path) as program:
                 if stream:
-                    print("Streaming response:")
+                    print("Streaming response:", file=sys.stderr)
                     streamed: list[Any] = []
                     async for chunk in program.stream(**loaded):
                         if chunk["type"] == "content":
                             print(json.dumps(chunk["data"], indent=2))
                             streamed.append(chunk["data"])
                         elif chunk["type"] == "tool_result":
-                            print(f"Tool '{chunk['tool_name']}' result: {chunk['result']}")
+                            print(
+                                f"Tool '{chunk['tool_name']}' result: {chunk['result']}",
+                                file=sys.stderr,
+                            )
                         elif chunk["type"] == "tool_error":
-                            print(f"Tool '{chunk['tool_name']}' error: {chunk['error']}")
+                            print(
+                                f"Tool '{chunk['tool_name']}' error: {chunk['error']}",
+                                file=sys.stderr,
+                            )
                     results = streamed
                 else:
                     results = await program(**loaded)
@@ -105,7 +111,7 @@ async def run_program(
         if output_path:
             with open(output_path, "w") as f:
                 json.dump(results, f, indent=2)
-            print(f"Results saved to {output_path}")
+            print(f"Results saved to {output_path}", file=sys.stderr)
         else:
             if not stream:
                 print(json.dumps(results, indent=2))

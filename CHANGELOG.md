@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `llmprogram run` prints status lines to stderr, so stdout remains parseable JSON (#41).
 - Streamed tool calls are buffered, and the answer is streamed after the tool results (#9).
 - Cache hits return a fresh `log_id` and a copy of the cached result (#15).
 - The cache key includes the program, so an edited YAML file no longer serves stale answers (#21).
